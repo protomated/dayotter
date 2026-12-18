@@ -129,19 +129,20 @@ export function BookingsWorkspace({
               <label htmlFor="host-filter" className="text-xs text-[var(--color-muted)]">
                 Host
               </label>
-              <Select
-                id="host-filter"
-                value={hostFilter}
-                onChange={(e) => setHostFilter(e.target.value)}
-                className="w-48"
-              >
-                <option value={ALL_HOSTS}>All hosts</option>
-                {hosts.map((h) => (
-                  <option key={h} value={h}>
-                    {h}
-                  </option>
-                ))}
-              </Select>
+              <div className="w-56">
+                <Select
+                  id="host-filter"
+                  value={hostFilter}
+                  onChange={(e) => setHostFilter(e.target.value)}
+                >
+                  <option value={ALL_HOSTS}>All hosts</option>
+                  {hosts.map((h) => (
+                    <option key={h} value={h}>
+                      {h}
+                    </option>
+                  ))}
+                </Select>
+              </div>
             </div>
           ) : null}
           {shownHistory.length === 0 ? (
