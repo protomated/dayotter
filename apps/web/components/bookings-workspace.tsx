@@ -3,7 +3,14 @@
 import { BookingsCalendar } from "@/components/bookings-calendar";
 import { EmptyState } from "@/components/page-header";
 import { Card } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
 import { eventColorVar } from "@/lib/booking/event-type-input";
+import {
+  ALL_HOSTS,
+  STATUS_FILTERS,
+  filterHistory,
+  historyHosts,
+} from "@/lib/booking/history-filters";
 import { cn } from "@/lib/cn";
 import { DateTime } from "luxon";
 import { useRouter } from "next/navigation";
@@ -18,6 +25,8 @@ export interface HistoryBooking {
   status: string;
   color: string | null;
   attendees: string[];
+  /** Who hosts it - set on the team view, where bookings span hosts. */
+  host?: string;
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -32,60 +41,67 @@ const STATUS_LABEL: Record<string, string> = { no_show: "no-show" };
 
 type Tab = "calendar" | "history";
 
-// History status filters. Each maps one or more raw booking statuses to a
-// friendly label; a filter only shows when the history actually contains it.
-const FILTERS: { key: string; label: string; match: (status: string) => boolean }[] = [
-  { key: "all", label: "All", match: () => true },
-  { key: "confirmed", label: "Confirmed", match: (s) => s === "confirmed" },
-  { key: "completed", label: "Completed", match: (s) => s === "completed" },
-  { key: "cancelled", label: "Cancelled", match: (s) => s === "cancelled" || s === "rejected" },
-  { key: "no_show", label: "No-show", match: (s) => s === "no_show" },
-  { key: "pending", label: "Pending", match: (s) => s === "pending" },
-];
-
 /** Bookings surface: a colour-coded calendar (month/week/agenda) plus a full
- *  history list (including past + cancelled). */
-export function BookingsWorkspace({ tz, history }: { tz: string; history: HistoryBooking[] }) {
+ *  history list (including past + cancelled). The "team" variant is the
+ *  owner/admin view of a team's bookings: history only, read-only, with hosts. */
+export function BookingsWorkspace({
+  tz,
+  history,
+  variant = "personal",
+}: {
+  tz: string;
+  history: HistoryBooking[];
+  variant?: "personal" | "team";
+}) {
+  const isTeam = variant === "team";
   // Default to History so the server-loaded rows render immediately; the
   // calendar fetches its own range only when that tab is opened.
   const [tab, setTab] = useState<Tab>("history");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [hostFilter, setHostFilter] = useState(ALL_HOSTS);
+  const hosts = isTeam ? historyHosts(history) : [];
 
   // Only surface filters that match at least one booking (besides "All"), and
   // only bother showing the row when there's more than one status to filter by.
-  const availableFilters = FILTERS.filter(
+  const availableFilters = STATUS_FILTERS.filter(
     (f) => f.key === "all" || history.some((b) => f.match(b.status)),
   );
   const showFilters = availableFilters.length > 2;
-  const active = FILTERS.find((f) => f.key === statusFilter) ?? FILTERS[0]!;
-  const shownHistory = history.filter((b) => active.match(b.status));
+  const active = STATUS_FILTERS.find((f) => f.key === statusFilter) ?? STATUS_FILTERS[0]!;
+  const shownHistory = filterHistory(history, statusFilter, hostFilter);
 
   return (
     <>
-      <div className="mb-5 flex rounded-md border border-[var(--color-border-strong)] p-0.5 w-fit">
-        {(["history", "calendar"] as Tab[]).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={cn(
-              "rounded-sm px-4 py-1.5 text-sm capitalize transition-colors",
-              tab === t
-                ? "bg-[var(--color-accent)] text-white"
-                : "text-[var(--color-muted)] hover:text-[var(--color-text)]",
-            )}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+      {isTeam ? null : (
+        <div className="mb-5 flex rounded-md border border-[var(--color-border-strong)] p-0.5 w-fit">
+          {(["history", "calendar"] as Tab[]).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={cn(
+                "rounded-sm px-4 py-1.5 text-sm capitalize transition-colors",
+                tab === t
+                  ? "bg-[var(--color-accent)] text-white"
+                  : "text-[var(--color-muted)] hover:text-[var(--color-text)]",
+              )}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {tab === "calendar" ? (
+      {tab === "calendar" && !isTeam ? (
         <BookingsCalendar tz={tz} />
       ) : history.length === 0 ? (
         <EmptyState
           title="No bookings yet"
-          description="Calm waters for now - when someone books one of your booking types, it surfaces here."
+          description={
+            isTeam
+              ? "Calm waters for now - when someone books one of this team's booking types, it surfaces here."
+              : "Calm waters for now - when someone books one of your booking types, it surfaces here."
+          }
         />
       ) : (
         <>
@@ -108,6 +124,27 @@ export function BookingsWorkspace({ tz, history }: { tz: string; history: Histor
               ))}
             </div>
           ) : null}
+          {hosts.length > 1 ? (
+            <div className="mb-4 flex items-center gap-2">
+              <label htmlFor="host-filter" className="text-xs text-[var(--color-muted)]">
+                Host
+              </label>
+              <div className="w-56">
+                <Select
+                  id="host-filter"
+                  value={hostFilter}
+                  onChange={(e) => setHostFilter(e.target.value)}
+                >
+                  <option value={ALL_HOSTS}>All hosts</option>
+                  {hosts.map((h) => (
+                    <option key={h} value={h}>
+                      {h}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+          ) : null}
           {shownHistory.length === 0 ? (
             <p className="py-10 text-center text-sm text-[var(--color-muted)]">
               No {active.label.toLowerCase()} bookings.
@@ -115,7 +152,7 @@ export function BookingsWorkspace({ tz, history }: { tz: string; history: Histor
           ) : (
             <div className="space-y-2">
               {shownHistory.map((b) => (
-                <HistoryRow key={b.id} b={b} tz={tz} />
+                <HistoryRow key={b.id} b={b} tz={tz} readOnly={isTeam} />
               ))}
             </div>
           )}
@@ -125,17 +162,20 @@ export function BookingsWorkspace({ tz, history }: { tz: string; history: Histor
   );
 }
 
-function HistoryRow({ b, tz }: { b: HistoryBooking; tz: string }) {
+function HistoryRow({ b, tz, readOnly }: { b: HistoryBooking; tz: string; readOnly?: boolean }) {
   const router = useRouter();
   const [status, setStatus] = useState(b.status);
   const [reviewing, setReviewing] = useState(false);
   const open = () => router.push(`/booking/${b.uid}`);
   const isPast = new Date(b.endsAt).getTime() < Date.now();
   // Past meetings auto-complete, so the no-show toggle covers confirmed/completed/no_show.
+  // The team view is read-only: approve/decline and no-show stay with the host.
   const canMark =
-    isPast && (status === "confirmed" || status === "completed" || status === "no_show");
+    !readOnly &&
+    isPast &&
+    (status === "confirmed" || status === "completed" || status === "no_show");
   // Opt-in bookings: the host approves or declines while the request is pending.
-  const canReview = status === "pending" && !isPast;
+  const canReview = !readOnly && status === "pending" && !isPast;
 
   async function toggleNoShow() {
     const noShow = status !== "no_show";
@@ -188,6 +228,7 @@ function HistoryRow({ b, tz }: { b: HistoryBooking; tz: string }) {
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{b.title}</p>
         <p className="truncate text-xs text-[var(--color-muted)]">
+          {b.host ? `${b.host} · ` : ""}
           {b.attendees.join(", ") || "No attendees"}
         </p>
       </div>
