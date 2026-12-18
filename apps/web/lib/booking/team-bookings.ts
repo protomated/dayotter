@@ -42,5 +42,6 @@ export async function listTeamBookings(teamId: string, limit = 200): Promise<His
     color: b.eventType?.color ?? null,
     attendees: b.attendees.map((a) => a.name ?? a.email),
     host: b.host?.name || b.host?.email || "Unknown host",
+    notes: b.description,
   }));
 }
