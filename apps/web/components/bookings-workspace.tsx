@@ -27,6 +27,8 @@ export interface HistoryBooking {
   attendees: string[];
   /** Who hosts it - set on the team view, where bookings span hosts. */
   host?: string;
+  /** Notes the booker left on the booking (shown to hosts only). */
+  notes?: string | null;
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -231,6 +233,14 @@ function HistoryRow({ b, tz, readOnly }: { b: HistoryBooking; tz: string; readOn
           {b.host ? `${b.host} · ` : ""}
           {b.attendees.join(", ") || "No attendees"}
         </p>
+        {b.notes ? (
+          <p
+            className="mt-1 line-clamp-2 whitespace-pre-line text-xs text-[var(--color-muted)]"
+            title={b.notes}
+          >
+            {b.notes}
+          </p>
+        ) : null}
       </div>
       {canReview ? (
         <div className="flex shrink-0 items-center gap-1.5">
