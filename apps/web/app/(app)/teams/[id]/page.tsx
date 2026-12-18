@@ -16,9 +16,10 @@ import { TeamScheduleView } from "@/components/team-schedule-view";
 import { TransferTeamOwnership } from "@/components/transfer-team-ownership";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { getSession } from "@/lib/auth/session";
+import { canViewTeamBookings } from "@/lib/booking/team-bookings";
 import { teamSchedule } from "@/lib/booking/team-schedule";
 import { eq, getDb, schema } from "@dayotter/db";
-import { ArrowLeft, ExternalLink, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, ExternalLink, Users } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -80,6 +81,16 @@ export default async function TeamDetailPage({ params }: { params: Promise<{ id:
         eyebrow="Team"
         title={team.name}
         description={`${team.members.length} member${team.members.length === 1 ? "" : "s"}`}
+        action={
+          canViewTeamBookings(myRole) ? (
+            <Link
+              href={`/teams/${team.id}/bookings`}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[var(--color-border-strong)] px-3 py-1.5 text-sm text-[var(--color-muted)] transition-colors hover:text-[var(--color-text)]"
+            >
+              <CalendarDays size={15} /> Bookings
+            </Link>
+          ) : undefined
+        }
       />
 
       <div className="space-y-6">
